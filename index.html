@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日語小步 — 初階日文學習 App</title>
+  <meta name="theme-color" content="#1E3A5F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --washi: #FAF8F5;
+      --indigo-jp: #1E3A5F;
+      --indigo-light: #2C5282;
+      --sakura: #E57A8D;
+      --matcha: #3D7A5A;
+      --torii: #D64541;
+    }
+    body {
+      background-color: var(--washi);
+      color: #1F2937;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Microsoft JhengHei', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-jp {
+      font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif;
+    }
+    /* 3D Flashcard Flip */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D1D5DB;
+      border-radius: 9999px;
+    }
+    .kana-cell {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .kana-cell:hover {
+      transform: translateY(-2px);
+    }
+    .kana-cell:active {
+      transform: scale(0.96);
+    }
+    .canvas-grid {
+      background-image:
+        linear-gradient(to right, rgba(30, 58, 95, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 58, 95, 0.08) 1px, transparent 1px);
+      background-size: 50% 50%;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#1E3A5F] text-white flex items-center justify-center font-jp font-bold text-lg shadow-sm shrink-0">
+          あ
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-[#1E3A5F] leading-tight">日語小步</h1>
+          <p class="text-[11px] text-stone-500 hidden sm:block leading-tight">初階 N5 五十音・單字・句型・測驗</p>
+        </div>
+      </div>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-stone-100 p-1 rounded-xl" aria-label="主導覽">
+        <button data-tab="kana" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+          <i data-lucide="grid-3x3" class="w-4 h-4"></i> 五十音
+        </button>
+        <button data-tab="vocab" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-4 h-4"></i> 單字卡
+        </button>
+        <button data-tab="grammar" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+          <i data-lucide="book-open" class="w-4 h-4"></i> 實用句型
+        </button>
+        <button data-tab="quiz" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> 互動測驗
+        </button>
+      </nav>
+
+      <!-- Right Controls: Speed + XP -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="speedToggleBtn" title="切換語音朗讀速度" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 transition">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5 text-[#1E3A5F]"></i>
+          <span id="speedLabel">正常 1.0x</span>
+        </button>
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-semibold" title="累積學習經驗值">
+          <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-500"></i>
+          <span id="xpDisplay">0 XP</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 pt-5 pb-24 md:pb-12">
+
+    <!-- Progress Overview Banner -->
+    <section class="mb-6 bg-white rounded-2xl border border-stone-200/80 p-4 shadow-sm">
+      <div class="grid grid-cols-3 gap-3 sm:gap-5">
+        <div>
+          <div class="flex items-center justify-between text-xs text-stone-500 mb-1">
+            <span>已熟記假名</span>
+            <span id="kanaProgressText" class="font-semibold text-[#1E3A5F]">0/71</span>
+          </div>
+          <div class="h-2 bg-stone-100 rounded-full overflow-hidden">
+            <div id="kanaProgressBar" class="h-full bg-[#1E3A5F] rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between text-xs text-stone-500 mb-1">
+            <span>已掌握單字</span>
+            <span id="vocabProgressText" class="font-semibold text-[#3D7A5A]">0/32</span>
+          </div>
+          <div class="h-2 bg-stone-100 rounded-full overflow-hidden">
+            <div id="vocabProgressBar" class="h-full bg-[#3D7A5A] rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between text-xs text-stone-500 mb-1">
+            <span>測驗最高分</span>
+            <span id="bestQuizText" class="font-semibold text-[#D64541]">尚未測驗</span>
+          </div>
+          <div class="h-2 bg-stone-100 rounded-full overflow-hidden">
+            <div id="bestQuizBar" class="h-full bg-[#E57A8D] rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: KANA ==================== -->
+    <section id="tab-kana" class="tab-panel">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Script Switcher -->
+          <div class="inline-flex bg-stone-200/70 p-1 rounded-xl">
+            <button id="btnHiragana" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition">平假名 (あ)</button>
+            <button id="btnKatakana" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition">片假名 (ア)</button>
+          </div>
+          <!-- Sound Group Switcher -->
+          <div class="inline-flex bg-stone-200/70 p-1 rounded-xl">
+            <button id="btnSeion" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">清音 (46)</button>
+            <button id="btnDakuon" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">濁音・半濁音 (25)</button>
+          </div>
+        </div>
+        <p class="text-xs text-stone-500 flex items-center gap-1.5">
+          <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
+          點擊假名發音、查看聯想記憶與手寫練習
+        </p>
+      </div>
+
+      <!-- Vowel Header -->
+      <div class="grid grid-cols-5 gap-2 sm:gap-3 mb-2 text-center">
+        <div class="text-xs font-bold text-stone-400 uppercase tracking-wider">a 段</div>
+        <div class="text-xs font-bold text-stone-400 uppercase tracking-wider">i 段</div>
+        <div class="text-xs font-bold text-stone-400 uppercase tracking-wider">u 段</div>
+        <div class="text-xs font-bold text-stone-400 uppercase tracking-wider">e 段</div>
+        <div class="text-xs font-bold text-stone-400 uppercase tracking-wider">o 段</div>
+      </div>
+
+      <!-- Kana Grid -->
+      <div id="kanaGrid" class="grid grid-cols-5 gap-2 sm:gap-3"></div>
+    </section>
+
+    <!-- ==================== TAB 2: VOCABULARY ==================== -->
+    <section id="tab-vocab" class="tab-panel hidden">
+      <!-- Category Filters & Toggles -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div id="vocabCategoryBar" class="flex flex-wrap items-center gap-1.5"></div>
+        <div class="flex items-center gap-2">
+          <button id="toggleFuriganaBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 bg-white hover:bg-stone-50 transition">
+            假名標註：開
+          </button>
+          <button id="toggleReviewOnlyBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 bg-white hover:bg-stone-50 transition">
+            只看未熟記
+          </button>
+        </div>
+      </div>
+
+      <!-- Flashcard Stage -->
+      <div id="vocabEmptyState" class="hidden bg-white rounded-2xl border border-stone-200 p-10 text-center">
+        <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-base font-bold text-stone-800 mb-1">這個分類的單字都已熟記！</h3>
+        <p class="text-sm text-stone-500 mb-4">可以切換其他主題，或關閉「只看未熟記」再次複習。</p>
+        <button id="resetReviewFilterBtn" class="px-4 py-2 rounded-xl bg-[#1E3A5F] text-white text-sm font-medium hover:bg-[#2C5282] transition">
+          顯示全部單字
+        </button>
+      </div>
+
+      <div id="vocabStage" class="max-w-xl mx-auto">
+        <div class="flex items-center justify-between text-xs text-stone-500 mb-2 px-1">
+          <span id="cardCounter">第 1 / 8 張</span>
+          <span id="cardStatusBadge" class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-medium">學習中</span>
+        </div>
+
+        <!-- 3D Flip Card -->
+        <div id="flashcardContainer" class="perspective-1000 cursor-pointer select-none mb-4">
+          <div id="flashcardInner" class="relative w-full min-h-[290px] sm:min-h-[310px] transition-transform duration-500 transform-style-3d">
+            <!-- Front -->
+            <div class="absolute inset-0 backface-hidden bg-white rounded-3xl border border-stone-200/90 shadow-md p-6 sm:p-8 flex flex-col items-center justify-between">
+              <div class="w-full flex items-center justify-between">
+                <span id="cardCategoryTag" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-[#1E3A5F]">日常問候</span>
+                <button id="frontAudioBtn" class="w-10 h-10 rounded-full bg-stone-100 hover:bg-[#1E3A5F] hover:text-white text-[#1E3A5F] flex items-center justify-center transition" title="朗讀單字">
+                  <i data-lucide="volume-2" class="w-5 h-5"></i>
+                </button>
+              </div>
+              <div class="text-center my-4">
+                <p id="cardKanaFront" class="font-jp text-base sm:text-lg text-stone-500 mb-1 min-h-[24px]"></p>
+                <h2 id="cardJpFront" class="font-jp text-3xl sm:text-5xl font-bold text-[#1E3A5F] tracking-wide mb-2"></h2>
+                <p id="cardRomajiFront" class="text-sm text-stone-400 font-medium"></p>
+              </div>
+              <p class="text-xs text-stone-400 flex items-center gap-1">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> 點擊卡片翻面查看中文與例句
+              </p>
+            </div>
+
+            <!-- Back -->
+            <div class="absolute inset-0 backface-hidden rotate-y-180 bg-[#1E3A5F] text-white rounded-3xl shadow-md p-6 sm:p-8 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-indigo-200">中文意思與例句</span>
+                <button id="backAudioBtn" class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" title="朗讀例句">
+                  <i data-lucide="volume-2" class="w-5 h-5"></i>
+                </button>
+              </div>
+              <div class="text-center my-2">
+                <h3 id="cardMeaningBack" class="text-2xl sm:text-3xl font-bold mb-1"></h3>
+                <p id="cardJpSmallBack" class="font-jp text-sm text-indigo-200"></p>
+              </div>
+              <div class="bg-white/10 rounded-2xl p-4 border border-white/10">
+                <p id="cardExampleJp" class="font-jp text-base sm:text-lg font-medium mb-1 leading-relaxed"></p>
+                <p id="cardExampleZh" class="text-xs sm:text-sm text-indigo-100"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Controls -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button id="prevCardBtn" class="py-2.5 px-3 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-sm font-medium flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i> 上一張
+          </button>
+          <button id="markReviewBtn" class="py-2.5 px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i> 再複習
+          </button>
+          <button id="markMasteredBtn" class="py-2.5 px-3 rounded-xl bg-[#3D7A5A] hover:bg-[#316449] text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="check" class="w-4 h-4"></i> 已記熟
+          </button>
+          <button id="nextCardBtn" class="py-2.5 px-3 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-sm font-medium flex items-center justify-center gap-1.5 transition">
+            下一張 <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Quick Word List Preview -->
+        <div class="mt-6">
+          <h4 class="text-xs font-bold text-stone-400 uppercase tracking-wider mb-2.5">此分類單字清單</h4>
+          <div id="vocabQuickList" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: GRAMMAR & PHRASES ==================== -->
+    <section id="tab-grammar" class="tab-panel hidden">
+      <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-[#1E3A5F]">初階必學 8 大核心句型</h2>
+          <p class="text-xs text-stone-500">點擊喇叭圖示即可聽取日語例句朗讀</p>
+        </div>
+      </div>
+      <div id="grammarList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 4: QUIZ ==================== -->
+    <section id="tab-quiz" class="tab-panel hidden">
+      <!-- Quiz Setup -->
+      <div id="quizSetup" class="max-w-xl mx-auto bg-white rounded-3xl border border-stone-200/90 shadow-sm p-6 sm:p-8">
+        <div class="text-center mb-6">
+          <div class="w-12 h-12 rounded-2xl bg-rose-50 text-[#D64541] flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="sparkles" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-xl font-bold text-[#1E3A5F]">日語互動小測驗</h2>
+          <p class="text-sm text-stone-500 mt-1">每次 10 題，答對可獲得經驗值 XP</p>
+        </div>
+
+        <div class="space-y-4 mb-6">
+          <div>
+            <label class="block text-xs font-bold text-stone-500 uppercase tracking-wider mb-2">測驗範圍</label>
+            <div class="grid grid-cols-2 gap-2" id="quizTopicGroup">
+              <button data-topic="hiragana" class="quiz-opt-btn py-2.5 px-3 rounded-xl border text-sm font-medium transition">平假名 (清音)</button>
+              <button data-topic="katakana" class="quiz-opt-btn py-2.5 px-3 rounded-xl border text-sm font-medium transition">片假名 (清音)</button>
+              <button data-topic="kana_mix" class="quiz-opt-btn py-2.5 px-3 rounded-xl border text-sm font-medium transition">五十音混合</button>
+              <button data-topic="vocab" class="quiz-opt-btn py-2.5 px-3 rounded-xl border text-sm font-medium transition">初階必學單字</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-500 uppercase tracking-wider mb-2">測驗模式</label>
+            <div class="grid grid-cols-2 gap-2" id="quizModeGroup">
+              <button data-mode="visual" class="quiz-mode-btn py-2.5 px-3 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-1.5">
+                <i data-lucide="eye" class="w-4 h-4"></i> 看字選答案
+              </button>
+              <button data-mode="audio" class="quiz-mode-btn py-2.5 px-3 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-1.5">
+                <i data-lucide="headphones" class="w-4 h-4"></i> 聽音辨字
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button id="startQuizBtn" class="w-full py-3.5 rounded-2xl bg-[#1E3A5F] hover:bg-[#2C5282] text-white font-bold text-base shadow-sm transition flex items-center justify-center gap-2">
+          開始測驗 <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Active Quiz -->
+      <div id="quizActive" class="hidden max-w-xl mx-auto">
+        <div class="flex items-center justify-between mb-3">
+          <button id="quitQuizBtn" class="text-xs font-medium text-stone-500 hover:text-stone-800 flex items-center gap-1">
+            <i data-lucide="x" class="w-4 h-4"></i> 結束測驗
+          </button>
+          <div class="flex items-center gap-3 text-xs font-semibold">
+            <span id="quizProgressLabel" class="text-stone-500">第 1 / 10 題</span>
+            <span id="quizStreakBadge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">連對 0</span>
+          </div>
+        </div>
+        <div class="h-2 bg-stone-200 rounded-full overflow-hidden mb-5">
+          <div id="quizProgressBar" class="h-full bg-[#1E3A5F] transition-all duration-300" style="width: 10%"></div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-stone-200/90 shadow-sm p-6 sm:p-8 text-center mb-4">
+          <p id="quizPromptHint" class="text-xs font-medium text-stone-400 mb-3">請選出正確的讀音</p>
+          <div id="quizPromptMain" class="min-h-[96px] flex flex-col items-center justify-center"></div>
+          <button id="quizReplayAudioBtn" class="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-xs font-medium text-[#1E3A5F] transition">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> 重播語音
+          </button>
+        </div>
+
+        <div id="quizOptions" class="grid grid-cols-2 gap-3 mb-4"></div>
+
+        <div id="quizFeedbackBar" class="hidden rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <p id="quizFeedbackTitle" class="text-sm font-bold"></p>
+            <p id="quizFeedbackSub" class="text-xs mt-0.5 opacity-90"></p>
+          </div>
+          <button id="quizNextBtn" class="px-4 py-2 rounded-xl bg-[#1E3A5F] text-white text-sm font-semibold hover:bg-[#2C5282] transition shrink-0">
+            下一題
+          </button>
+        </div>
+      </div>
+
+      <!-- Quiz Result -->
+      <div id="quizResult" class="hidden max-w-xl mx-auto bg-white rounded-3xl border border-stone-200/90 shadow-sm p-6 sm:p-8 text-center">
+        <div class="w-16 h-16 rounded-full bg-indigo-50 text-[#1E3A5F] flex items-center justify-center mx-auto mb-3 text-2xl font-bold" id="quizScoreCircle">
+          80%
+        </div>
+        <h2 id="quizResultTitle" class="text-xl font-bold text-[#1E3A5F] mb-1">表現很棒！</h2>
+        <p id="quizResultSub" class="text-sm text-stone-500 mb-5">答對 8 / 10 題，獲得 +80 XP</p>
+
+        <div id="quizWrongReview" class="hidden text-left bg-rose-50/70 border border-rose-100 rounded-2xl p-4 mb-5">
+          <h4 class="text-xs font-bold text-rose-700 mb-2">錯題複習</h4>
+          <div id="quizWrongList" class="space-y-1.5 text-sm"></div>
+        </div>
+
+        <div class="flex gap-3">
+          <button id="quizBackSetupBtn" class="flex-1 py-3 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 font-semibold text-sm transition">
+            更換範圍
+          </button>
+          <button id="quizRetryBtn" class="flex-1 py-3 rounded-xl bg-[#1E3A5F] hover:bg-[#2C5282] text-white font-semibold text-sm transition">
+            再測一次
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200 px-2 py-1.5" aria-label="行動版導覽">
+    <div class="grid grid-cols-4 gap-1">
+      <button data-tab="kana" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition">
+        <i data-lucide="grid-3x3" class="w-5 h-5 mb-0.5"></i> 五十音
+      </button>
+      <button data-tab="vocab" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition">
+        <i data-lucide="layers" class="w-5 h-5 mb-0.5"></i> 單字卡
+      </button>
+      <button data-tab="grammar" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition">
+        <i data-lucide="book-open" class="w-5 h-5 mb-0.5"></i> 句型
+      </button>
+      <button data-tab="quiz" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition">
+        <i data-lucide="sparkles" class="w-5 h-5 mb-0.5"></i> 測驗
+      </button>
+    </div>
+  </nav>
+
+  <!-- Kana Detail & Writing Practice Modal -->
+  <div id="kanaModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-stone-200 p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span id="modalGroupTag" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-stone-100 text-stone-600">清音</span>
+          <span id="modalRomaji" class="text-lg font-bold text-[#1E3A5F]">a</span>
+        </div>
+        <button id="closeKanaModalBtn" class="w-8 h-8 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-500 transition" aria-label="關閉">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Character Header + Audio -->
+      <div class="flex items-center justify-between bg-[#FAF8F5] rounded-2xl p-4 mb-4 border border-stone-200/70">
+        <div class="flex items-baseline gap-4">
+          <div>
+            <span class="block text-[10px] text-stone-400">平假名</span>
+            <span id="modalHira" class="font-jp text-5xl font-bold text-[#1E3A5F]">あ</span>
+          </div>
+          <div class="border-l border-stone-200 pl-4">
+            <span class="block text-[10px] text-stone-400">片假名</span>
+            <span id="modalKata" class="font-jp text-4xl font-semibold text-stone-600">ア</span>
+          </div>
+        </div>
+        <div class="flex flex-col gap-2">
+          <button id="modalSpeakBtn" class="px-3.5 py-2 rounded-xl bg-[#1E3A5F] hover:bg-[#2C5282] text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="volume-2" class="w-4 h-4"></i> 發音
+          </button>
+          <button id="modalMasterToggleBtn" class="px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i> 標記熟記
+          </button>
+        </div>
+      </div>
+
+      <!-- Memory Tip & Example -->
+      <div class="space-y-2.5 mb-4">
+        <div class="bg-amber-50/70 border border-amber-200/60 rounded-xl p-3">
+          <p class="text-[11px] font-bold text-amber-800 mb-0.5">聯想記憶法</p>
+          <p id="modalTip" class="text-xs text-amber-950 leading-relaxed"></p>
+        </div>
+        <div class="bg-stone-50 border border-stone-200/70 rounded-xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold text-stone-400 mb-0.5">例字練習</p>
+            <p id="modalExample" class="text-sm font-medium text-stone-800 font-jp"></p>
+          </div>
+          <button id="modalExampleSpeakBtn" class="w-9 h-9 rounded-full bg-white border border-stone-200 hover:bg-[#1E3A5F] hover:text-white text-[#1E3A5F] flex items-center justify-center shrink-0 transition" title="朗讀例字">
+            <i data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Writing Pad -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-stone-600 flex items-center gap-1.5">
+            <i data-lucide="pen-tool" class="w-3.5 h-3.5 text-[#1E3A5F]"></i> 手寫描紅練習
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button id="padSwitchCharBtn" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-medium text-stone-700 transition">切換片假名</button>
+            <button id="padClearBtn" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-100 hover:text-rose-700 text-xs font-medium text-stone-700 transition">清除</button>
+          </div>
+        </div>
+        <div class="relative w-full aspect-square max-w-[240px] mx-auto rounded-2xl border-2 border-dashed border-stone-300 bg-white canvas-grid overflow-hidden touch-none">
+          <div id="padGhostChar" class="font-jp absolute inset-0 flex items-center justify-center text-[150px] leading-none text-stone-200/80 select-none pointer-events-none">
+            あ
+          </div>
+          <canvas id="writingCanvas" class="relative z-10 w-full h-full cursor-crosshair"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200 bg-stone-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg">
+    已儲存進度
+  </div>
+
+  <script>
+    // ==================== DATA ====================
+    const SEION_DATA = [
+      { h: 'あ', k: 'ア', r: 'a', tip: '「あ」來自漢字「安」的草書；「ア」像「阿」的左偏旁。', ex: 'あめ (雨 / 糖果)', exJp: 'あめ' },
+      { h: 'い', k: 'イ', r: 'i', tip: '「い」來自「以」；「イ」像單人旁「亻」(伊)。', ex: 'いぬ (狗)', exJp: 'いぬ' },
+      { h: 'う', k: 'ウ', r: 'u', tip: '「う」來自「宇」；「ウ」像寶蓋頭「宀」。', ex: 'うみ (大海)', exJp: 'うみ' },
+      { h: 'え', k: 'エ', r: 'e', tip: '「え」來自「衣」；「エ」就是漢字「工」(江的右邊)。', ex: 'えき (車站)', exJp: 'えき' },
+      { h: 'お', k: 'オ', r: 'o', tip: '「お」來自「於」；「オ」像漢字「才」。', ex: 'おちゃ (茶)', exJp: 'おちゃ' },
+
+      { h: 'か', k: 'カ', r: 'ka', tip: '「か」和「カ」都來自漢字「加」的左邊「力」。', ex: 'かさ (雨傘)', exJp: 'かさ' },
+      { h: 'き', k: 'キ', r: 'ki', tip: '「き」像一把鑰匙 (key)；「キ」是它的上半部。', ex: 'きって (郵票)', exJp: 'きって' },
+      { h: 'く', k: 'ク', r: 'ku', tip: '「く」像鳥嘴張開「く」；「ク」來自「久」。', ex: 'くつ (鞋子)', exJp: 'くつ' },
+      { h: 'け', k: 'ケ', r: 'ke', tip: '「け」來自「計」；「ケ」來自「介」。', ex: 'けさ (今天早上)', exJp: 'けさ' },
+      { h: 'こ', k: 'コ', r: 'ko', tip: '「こ」和「コ」都像兩條平行線或「己」字。', ex: 'こども (小孩)', exJp: 'こども' },
+
+      { h: 'さ', k: 'サ', r: 'sa', tip: '「さ」來自「左」；「サ」像草字頭「艹」(散)。', ex: 'さくら (櫻花)', exJp: 'さくら' },
+      { h: 'し', k: 'シ', r: 'shi', tip: '「し」像釣魚鉤；「シ」像三點水「氵」，往右上提。', ex: 'しお (鹽)', exJp: 'しお' },
+      { h: 'す', k: 'ス', r: 'su', tip: '「す」像打結的繩子；「ス」來自「須」。', ex: 'すし (壽司)', exJp: 'すし' },
+      { h: 'せ', k: 'セ', r: 'se', tip: '「せ」和「セ」都來自漢字「世」。', ex: 'せんせい (老師)', exJp: 'せんせい' },
+      { h: 'そ', k: 'ソ', r: 'so', tip: '「そ」一筆畫彎曲像「曾」；「ソ」是「曾」的上面兩點。', ex: 'そら (天空)', exJp: 'そら' },
+
+      { h: 'た', k: 'タ', r: 'ta', tip: '「た」像漢字「太」；「タ」像「夕」(多的一半)。', ex: 'たべる (吃)', exJp: 'たべる' },
+      { h: 'ち', k: 'チ', r: 'chi', tip: '「ち」長得很像數字 5；「チ」就是漢字「千」。', ex: 'ちず (地圖)', exJp: 'ちず' },
+      { h: 'つ', k: 'ツ', r: 'tsu', tip: '「つ」像海嘯 (tsunami) 的波浪；「ツ」由上往下撇。', ex: 'つき (月亮)', exJp: 'つき' },
+      { h: 'て', k: 'テ', r: 'te', tip: '「て」來自「天」的草書；「テ」像「天」的上半部。', ex: 'てがみ (信)', exJp: 'てがみ' },
+      { h: 'と', k: 'ト', r: 'to', tip: '「と」像腳趾 (toe)；「ト」像漢字「卜」(止)。', ex: 'とけい (手錶/時鐘)', exJp: 'とけい' },
+
+      { h: 'な', k: 'ナ', r: 'na', tip: '「な」來自「奈」；「ナ」是「奈」的前兩筆。', ex: 'なつ (夏天)', exJp: 'なつ' },
+      { h: 'に', k: 'ニ', r: 'ni', tip: '「に」來自「仁」；「ニ」就是漢字「二」。', ex: 'にほん (日本)', exJp: 'にほん' },
+      { h: 'ぬ', k: 'ヌ', r: 'nu', tip: '「ぬ」來自「奴」的草書，結尾有個小圈；「ヌ」像「又」。', ex: 'いぬ (狗)', exJp: 'いぬ' },
+      { h: 'ね', k: 'ネ', r: 'ne', tip: '「ね」像貓咪捲起的尾巴 (neko)；「ネ」像示字旁「礻」。', ex: 'ねこ (貓)', exJp: 'ねこ' },
+      { h: 'の', k: 'ノ', r: 'no', tip: '「の」像禁止標誌 (No)；「ノ」是「乃」的第一撇。', ex: 'のむ (喝)', exJp: 'のむ' },
+
+      { h: 'は', k: 'ハ', r: 'ha', tip: '「は」來自「波」；「ハ」像漢字「八」。', ex: 'はな (花 / 鼻子)', exJp: 'はな' },
+      { h: 'ひ', k: 'ヒ', r: 'hi', tip: '「ひ」像張開嘴笑 (hee-hee)；「ヒ」來自「比」。', ex: 'ひと (人)', exJp: 'ひと' },
+      { h: 'ふ', k: 'フ', r: 'fu', tip: '「ふ」像富士山 (Fuji) 的輪廓；「フ」來自「不」。', ex: 'ふゆ (冬天)', exJp: 'ふゆ' },
+      { h: 'へ', k: 'ヘ', r: 'he', tip: '平假名「へ」和片假名「ヘ」幾乎長得一模一樣，像座小山。', ex: 'へや (房間)', exJp: 'へや' },
+      { h: 'ほ', k: 'ホ', r: 'ho', tip: '「ほ」比「は」多一橫；「ホ」像漢字「木」(保的右下)。', ex: 'ほし (星星)', exJp: 'ほし' },
+
+      { h: 'ま', k: 'マ', r: 'ma', tip: '「ま」來自「末」；「マ」像「末」的簡化折筆。', ex: 'まど (窗戶)', exJp: 'まど' },
+      { h: 'み', k: 'ミ', r: 'mi', tip: '「み」像數字 21；「ミ」像漢字「三」。', ex: 'みず (水)', exJp: 'みず' },
+      { h: 'む', k: 'ム', r: 'mu', tip: '「む」像一頭牛在叫 (moo)；「ム」像三角形。', ex: 'むし (蟲)', exJp: 'むし' },
+      { h: 'め', k: 'メ', r: 'me', tip: '「め」來自「女」的草書，沒有小圈；「メ」像打叉。', ex: 'めがね (眼鏡)', exJp: 'めがね' },
+      { h: 'も', k: 'モ', r: 'mo', tip: '「も」和「モ」都來自漢字「毛」。', ex: 'もり (森林)', exJp: 'もり' },
+
+      { h: 'や', k: 'ヤ', r: 'ya', tip: '「や」和「ヤ」都來自漢字「也」。', ex: 'やま (山)', exJp: 'やま' },
+      null,
+      { h: 'ゆ', k: 'ユ', r: 'yu', tip: '「ゆ」像一條游動的魚；「ユ」來自「由」。', ex: 'ゆき (雪)', exJp: 'ゆき' },
+      null,
+      { h: 'よ', k: 'ヨ', r: 'yo', tip: '「よ」來自「與」；「ヨ」像反過來的 E。', ex: 'よる (夜晚)', exJp: 'よる' },
+
+      { h: 'ら', k: 'ラ', r: 'ra', tip: '「ら」像數字 5 但上面是一點；「ラ」來自「良」。', ex: 'らーめん (拉麵)', exJp: 'らーめん' },
+      { h: 'り', k: 'リ', r: 'ri', tip: '「り」和「リ」都像漢字「利」的右偏旁「刂」。', ex: 'りんご (蘋果)', exJp: 'りんご' },
+      { h: 'る', k: 'ル', r: 'ru', tip: '「る」結尾有打圈 (與ろ區分)；「ル」像「流」的右下。', ex: 'くるま (汽車)', exJp: 'くるま' },
+      { h: 'れ', k: 'レ', r: 're', tip: '「れ」結尾往右翹起；「レ」像打勾的符號。', ex: 'れもん (檸檬)', exJp: 'れもん' },
+      { h: 'ろ', k: 'ロ', r: 'ro', tip: '「ろ」像數字 3；「ロ」就是漢字「口」(呂)。', ex: 'ろく (六)', exJp: 'ろく' },
+
+      { h: 'わ', k: 'ワ', r: 'wa', tip: '「わ」來自「和」；「ワ」像一個向下的漏斗。', ex: 'わたし (我)', exJp: 'わたし' },
+      null,
+      null,
+      null,
+      { h: 'を', k: 'ヲ', r: 'wo', tip: '主要用作助詞 (標示受詞)，發音通常同「お」(o)。', ex: 'みずをのむ (喝水)', exJp: 'みずをのむ' },
+
+      { h: 'ん', k: 'ン', r: 'n', tip: '「ん」像英文小寫 h 或 n；「ン」由下往上提，是鼻音。', ex: 'ほん (書)', exJp: 'ほん' },
+      null, null, null, null
+    ];
+
+    const DAKUON_DATA = [
+      { h: 'が', k: 'ガ', r: 'ga', tip: 'か行加上兩點「゛」變成濁音 g 行。', ex: 'がっこう (學校)', exJp: 'がっこう' },
+      { h: 'ぎ', k: 'ギ', r: 'gi', tip: 'き加上濁音點變成 gi。', ex: 'ぎんこう (銀行)', exJp: 'ぎんこう' },
+      { h: 'ぐ', k: 'グ', r: 'gu', tip: 'く加上濁音點變成 gu。', ex: 'ぐあい (身體狀況)', exJp: 'ぐあい' },
+      { h: 'げ', k: 'ゲ', r: 'ge', tip: 'け加上濁音點變成 ge。', ex: 'げんき (有精神)', exJp: 'げんき' },
+      { h: 'ご', k: 'ゴ', r: 'go', tip: 'こ加上濁音點變成 go。', ex: 'ごはん (白飯/餐點)', exJp: 'ごはん' },
+
+      { h: 'ざ', k: 'ザ', r: 'za', tip: 'さ行加上兩點「゛」變成濁音 z 行。', ex: 'ざっし (雜誌)', exJp: 'ざっし' },
+      { h: 'じ', k: 'ジ', r: 'ji', tip: 'し加上濁音點，發音為 ji。', ex: 'じかん (時間)', exJp: 'じかん' },
+      { h: 'ず', k: 'ズ', r: 'zu', tip: 'す加上濁音點變成 zu。', ex: 'ちず (地圖)', exJp: 'ちず' },
+      { h: 'ぜ', k: 'ゼ', r: 'ze', tip: 'せ加上濁音點變成 ze。', ex: 'かぜ (風 / 感冒)', exJp: 'かぜ' },
+      { h: 'ぞ', k: 'ゾ', r: 'zo', tip: 'そ加上濁音點變成 zo。', ex: 'かぞく (家人)', exJp: 'かぞく' },
+
+      { h: 'だ', k: 'ダ', r: 'da', tip: 'た行加上兩點「゛」變成濁音 d 行。', ex: 'だいがく (大學)', exJp: 'だいがく' },
+      { h: 'ぢ', k: 'ヂ', r: 'ji', tip: '現代日語中發音與「じ」相同，較少見。', ex: 'はなぢ (流鼻血)', exJp: 'はなぢ' },
+      { h: 'づ', k: 'ヅ', r: 'zu', tip: '現代日語中發音與「ず」相同，常用於複合詞。', ex: 'つづく (繼續)', exJp: 'つづく' },
+      { h: 'で', k: 'デ', r: 'de', tip: 'て加上濁音點變成 de。', ex: 'でんしゃ (電車)', exJp: 'でんしゃ' },
+      { h: 'ど', k: 'ド', r: 'do', tip: 'と加上濁音點變成 do。', ex: 'まど (窗戶)', exJp: 'まど' },
+
+      { h: 'ば', k: 'バ', r: 'ba', tip: 'は行加上兩點「゛」變成濁音 b 行。', ex: 'ばす (巴士)', exJp: 'ばす' },
+      { h: 'び', k: 'ビ', r: 'bi', tip: 'ひ加上濁音點變成 bi。', ex: 'びょういん (醫院)', exJp: 'びょういん' },
+      { h: 'ぶ', k: 'ブ', r: 'bu', tip: 'ふ加上濁音點變成 bu。', ex: 'ぶたにく (豬肉)', exJp: 'ぶたにく' },
+      { h: 'べ', k: 'ベ', r: 'be', tip: 'へ加上濁音點變成 be。', ex: 'べんきょう (學習)', exJp: 'べんきょう' },
+      { h: 'ぼ', k: 'ボ', r: 'bo', tip: 'ほ加上濁音點變成 bo。', ex: 'ぼうし (帽子)', exJp: 'ぼうし' },
+
+      { h: 'ぱ', k: 'パ', r: 'pa', tip: 'は行加上小圓圈「゜」變成半濁音 p 行。', ex: 'ぱん (麵包)', exJp: 'ぱん' },
+      { h: 'ぴ', k: 'ピ', r: 'pi', tip: 'ひ加上半濁音圈變成 pi。', ex: 'えんぴつ (鉛筆)', exJp: 'えんぴつ' },
+      { h: 'ぷ', k: 'プ', r: 'pu', tip: 'ふ加上半濁音圈變成 pu。', ex: 'てんぷら (天婦羅)', exJp: 'てんぷら' },
+      { h: 'ぺ', k: 'ペ', r: 'pe', tip: 'へ加上半濁音圈變成 pe。', ex: 'ぺん (筆)', exJp: 'ぺん' },
+      { h: 'ぽ', k: 'ポ', r: 'po', tip: 'ほ加上半濁音圈變成 po。', ex: 'さんぽ (散步)', exJp: 'さんぽ' }
+    ];
+
+    const ALL_KANA = [...SEION_DATA.filter(Boolean), ...DAKUON_DATA];
+
+    const VOCAB_DATA = [
+      // 日常問候
+      { id: 'v1', cat: '日常問候', jp: 'おはようございます', kana: 'おはようございます', romaji: 'ohayou gozaimasu', zh: '早安（禮貌）', exJp: '先生、おはようございます。', exZh: '老師，早安。' },
+      { id: 'v2', cat: '日常問候', jp: 'こんにちは', kana: 'こんにちは', romaji: 'konnichiwa', zh: '你好 / 午安', exJp: 'こんにちは、いい天気ですね。', exZh: '你好，今天天氣真好呢。' },
+      { id: 'v3', cat: '日常問候', jp: 'こんばんは', kana: 'こんばんは', romaji: 'konbanwa', zh: '晚安（見面問候）', exJp: 'こんばんは、お元気ですか。', exZh: '晚安，你好嗎？' },
+      { id: 'v4', cat: '日常問候', jp: 'ありがとうございます', kana: 'ありがとうございます', romaji: 'arigatou gozaimasu', zh: '謝謝（禮貌）', exJp: '手伝ってくれてありがとうございます。', exZh: '謝謝你幫我忙。' },
+      { id: 'v5', cat: '日常問候', jp: 'すみません', kana: 'すみません', romaji: 'sumimasen', zh: '不好意思 / 請問 / 對不起', exJp: 'すみません、駅はどこですか。', exZh: '不好意思，請問車站在哪裡？' },
+      { id: 'v6', cat: '日常問候', jp: 'はじめまして', kana: 'はじめまして', romaji: 'hajimemashite', zh: '初次見面', exJp: 'はじめまして、どうぞよろしくお願いします。', exZh: '初次見面，請多多指教。' },
+      { id: 'v7', cat: '日常問候', jp: 'おやすみなさい', kana: 'おやすみなさい', romaji: 'oyasuminasai', zh: '晚安（睡前）', exJp: 'また明日、おやすみなさい。', exZh: '明天見，晚安。' },
+      { id: 'v8', cat: '日常問候', jp: 'いただきます', kana: 'いただきます', romaji: 'itadakimasu', zh: '我要開動了', exJp: 'おいしそう！いただきます。', exZh: '看起來好好吃！我要開動了。' },
+
+      // 旅遊餐廳
+      { id: 'v9', cat: '旅遊餐廳', jp: '駅', kana: 'えき', romaji: 'eki', zh: '車站', exJp: '東京駅は大きいです。', exZh: '東京車站很大。' },
+      { id: 'v10', cat: '旅遊餐廳', jp: '電車', kana: 'でんしゃ', romaji: 'densha', zh: '電車', exJp: '電車で渋谷へ行きます。', exZh: '搭電車去澀谷。' },
+      { id: 'v11', cat: '旅遊餐廳', jp: 'お水', kana: 'おみず', romaji: 'omizu', zh: '水', exJp: 'お水を一つください。', exZh: '請給我一杯水。' },
+      { id: 'v12', cat: '旅遊餐廳', jp: 'おいしい', kana: 'おいしい', romaji: 'oishii', zh: '好吃、美味', exJp: 'このラーメンはとてもおいしいです。', exZh: '這碗拉麵非常好吃。' },
+      { id: 'v13', cat: '旅遊餐廳', jp: 'いくら', kana: 'いくら', romaji: 'ikura', zh: '多少錢', exJp: 'これはいくらですか。', exZh: '這個多少錢？' },
+      { id: 'v14', cat: '旅遊餐廳', jp: 'お会計', kana: 'おかいけい', romaji: 'okaikei', zh: '結帳', exJp: 'すみません、お会計をお願いします。', exZh: '不好意思，麻煩結帳。' },
+      { id: 'v15', cat: '旅遊餐廳', jp: 'お手洗い', kana: 'おてあらい', romaji: 'otearai', zh: '洗手間', exJp: 'お手洗いはどこですか。', exZh: '請問洗手間在哪裡？' },
+      { id: 'v16', cat: '旅遊餐廳', jp: 'おすすめ', kana: 'おすすめ', romaji: 'osusume', zh: '推薦', exJp: 'おすすめのメニューは何ですか。', exZh: '請問有什麼推薦的餐點嗎？' },
+
+      // 數字時間
+      { id: 'v17', cat: '數字時間', jp: '今日', kana: 'きょう', romaji: 'kyou', zh: '今天', exJp: '今日は日曜日です。', exZh: '今天是星期日。' },
+      { id: 'v18', cat: '數字時間', jp: '明日', kana: 'あした', romaji: 'ashita', zh: '明天', exJp: '明日、友達と会います。', exZh: '明天要和朋友見面。' },
+      { id: 'v19', cat: '數字時間', jp: '昨日', kana: 'きのう', romaji: 'kinou', zh: '昨天', exJp: '昨日は雨でした。', exZh: '昨天下雨了。' },
+      { id: 'v20', cat: '數字時間', jp: '今', kana: 'いま', romaji: 'ima', zh: '現在', exJp: '今、何時ですか。', exZh: '現在幾點？' },
+      { id: 'v21', cat: '數字時間', jp: '一つ', kana: 'ひとつ', romaji: 'hitotsu', zh: '一個', exJp: 'コーヒーを一つください。', exZh: '請給我一杯咖啡。' },
+      { id: 'v22', cat: '數字時間', jp: '二つ', kana: 'ふたつ', romaji: 'futatsu', zh: '兩個', exJp: 'りんごを二つ買いました。', exZh: '買了兩個蘋果。' },
+      { id: 'v23', cat: '數字時間', jp: '毎日', kana: 'まいにち', romaji: 'mainichi', zh: '每天', exJp: '毎日日本語を勉強します。', exZh: '我每天都學日文。' },
+      { id: 'v24', cat: '數字時間', jp: '時間', kana: 'じかん', romaji: 'jikan', zh: '時間', exJp: '時間がありません。', exZh: '沒有時間了。' },
+
+      // 生活常用
+      { id: 'v25', cat: '生活常用', jp: '食べる', kana: 'たべる', romaji: 'taberu', zh: '吃', exJp: '朝ごはんを食べます。', exZh: '吃早餐。' },
+      { id: 'v26', cat: '生活常用', jp: '飲む', kana: 'のむ', romaji: 'nomu', zh: '喝', exJp: 'お茶を飲みます。', exZh: '喝茶。' },
+      { id: 'v27', cat: '生活常用', jp: '行く', kana: 'いく', romaji: 'iku', zh: '去', exJp: '日本へ行きたいです。', exZh: '我想去日本。' },
+      { id: 'v28', cat: '生活常用', jp: '見る', kana: 'みる', romaji: 'miru', zh: '看', exJp: '映画を見ます。', exZh: '看電影。' },
+      { id: 'v29', cat: '生活常用', jp: '買う', kana: 'かう', romaji: 'kau', zh: '買', exJp: '新しい靴を買います。', exZh: '買新鞋子。' },
+      { id: 'v30', cat: '生活常用', jp: '好き', kana: 'すき', romaji: 'suki', zh: '喜歡', exJp: '日本の音楽が好きです。', exZh: '我喜歡日本音樂。' },
+      { id: 'v31', cat: '生活常用', jp: '元気', kana: 'げんき', romaji: 'genki', zh: '有精神、健康', exJp: 'はい、元気です。', exZh: '是的，我很好。' },
+      { id: 'v32', cat: '生活常用', jp: '大丈夫', kana: 'だいじょうぶ', romaji: 'daijoubu', zh: '沒問題、沒關係', exJp: '大丈夫ですよ、心配しないで。', exZh: '沒問題喔，別擔心。' }
+    ];
+
+    const GRAMMAR_DATA = [
+      {
+        pattern: 'A は B です',
+        meaning: 'A 是 B（最基本肯定句）',
+        note: '「は」作為主題助詞時讀作 wa。用於自我介紹或說明事物。',
+        examples: [
+          { jp: 'わたしは学生です。', romaji: 'watashi wa gakusei desu.', zh: '我是學生。' },
+          { jp: 'これは日本語の本です。', romaji: 'kore wa nihongo no hon desu.', zh: '這是日文書。' }
+        ]
+      },
+      {
+        pattern: '〜は 〜ですか',
+        meaning: '〜是〜嗎？（疑問句）',
+        note: '在句尾加上「か」就變成疑問句，語調微微上揚。',
+        examples: [
+          { jp: 'これはいくらですか。', romaji: 'kore wa ikura desu ka.', zh: '這個多少錢？' },
+          { jp: 'お名前は何ですか。', romaji: 'onamae wa nan desu ka.', zh: '請問您貴姓大名？' }
+        ]
+      },
+      {
+        pattern: '〜を ください',
+        meaning: '請給我〜（點餐、購物必備）',
+        note: '前面接名詞或「名詞 + 數量」，旅遊時超級實用！',
+        examples: [
+          { jp: 'メニューをください。', romaji: 'menyuu o kudasai.', zh: '請給我菜單。' },
+          { jp: 'これを二つください。', romaji: 'kore o futatsu kudasai.', zh: '這個請給我兩個。' }
+        ]
+      },
+      {
+        pattern: '〜は どこですか',
+        meaning: '〜在哪裡？（問路必備）',
+        note: '「どこ」代表哪裡；更禮貌的說法可以用「どちら」。',
+        examples: [
+          { jp: '駅はどこですか。', romaji: 'eki wa doko desu ka.', zh: '車站在哪裡？' },
+          { jp: 'お手洗いはどこですか。', romaji: 'otearai wa doko desu ka.', zh: '洗手間在哪裡？' }
+        ]
+      },
+      {
+        pattern: '〜が 好きです',
+        meaning: '喜歡〜',
+        note: '表達喜好時，喜歡的對象後面要接助詞「が」，而不是「を」。',
+        examples: [
+          { jp: 'お寿司が好きです。', romaji: 'osushi ga suki desu.', zh: '我喜歡壽司。' },
+          { jp: '旅行が好きです。', romaji: 'ryokou ga suki desu.', zh: '我喜歡旅行。' }
+        ]
+      },
+      {
+        pattern: '〜たいです',
+        meaning: '想要（做某事）',
+        note: '動詞「ます形」去掉「ます」加上「たいです」，表示自己的願望。',
+        examples: [
+          { jp: '日本へ行きたいです。', romaji: 'nihon e ikitai desu.', zh: '我想去日本。' },
+          { jp: 'ラーメンを食べたいです。', romaji: 'raamen o tabetai desu.', zh: '我想吃拉麵。' }
+        ]
+      },
+      {
+        pattern: '〜を 〜ます',
+        meaning: '做〜動作（動作與對象）',
+        note: '助詞「を」(讀作 o) 用於標示動作的直接對象。',
+        examples: [
+          { jp: '毎日日本語を勉強します。', romaji: 'mainichi nihongo o benkyou shimasu.', zh: '每天學習日文。' },
+          { jp: 'コーヒーを飲みます。', romaji: 'koohii o nomimasu.', zh: '喝咖啡。' }
+        ]
+      },
+      {
+        pattern: '〜ませんか',
+        meaning: '要不要一起〜呢？（禮貌邀約）',
+        note: '動詞否定疑問形，用於邀請對方一起做某件事。',
+        examples: [
+          { jp: '一緒にごはんを食べませんか。', romaji: 'issho ni gohan o tabemasen ka.', zh: '要不要一起吃飯呢？' },
+          { jp: '少し休みませんか。', romaji: 'sukoshi yasumimasen ka.', zh: '要不要稍微休息一下？' }
+        ]
+      }
+    ];
+
+    // ==================== STATE ====================
+    const STORAGE_KEY = 'nihongo_step_v1';
+    let state = {
+      activeTab: 'kana',
+      kanaScript: 'h', // 'h' or 'k'
+      kanaGroup: 'seion', // 'seion' or 'dakuon'
+      masteredKana: [], // array of hiragana keys e.g. ['あ', 'い']
+      vocabCategory: '全部',
+      showFurigana: true,
+      reviewOnly: false,
+      vocabIndex: 0,
+      cardFlipped: false,
+      masteredVocab: [], // array of vocab ids
+      xp: 0,
+      bestQuizScore: null,
+      speechRate: 1.0,
+      quizTopic: 'hiragana',
+      quizMode: 'visual'
+    };
+
+    let currentModalKana = null;
+    let padScript = 'h';
+
+    // Quiz runtime state
+    let quiz = {
+      questions: [],
+      index: 0,
+      score: 0,
+      streak: 0,
+      answered: false,
+      wrongs: []
+    };
+
+    // ==================== PERSISTENCE ====================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.masteredKana = Array.isArray(parsed.masteredKana) ? parsed.masteredKana : [];
+          state.masteredVocab = Array.isArray(parsed.masteredVocab) ? parsed.masteredVocab : [];
+          state.xp = typeof parsed.xp === 'number' ? parsed.xp : 0;
+          state.bestQuizScore = typeof parsed.bestQuizScore === 'number' ? parsed.bestQuizScore : null;
+          state.speechRate = parsed.speechRate === 0.7 ? 0.7 : 1.0;
+        }
+      } catch (e) {
+        // Ignore storage errors in sandboxed iframes
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          masteredKana: state.masteredKana,
+          masteredVocab: state.masteredVocab,
+          xp: state.xp,
+          bestQuizScore: state.bestQuizScore,
+          speechRate: state.speechRate
+        }));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    // ==================== SPEECH (TTS) ====================
+    function speakJP(text) {
+      if (!text) return;
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'ja-JP';
+          utter.rate = state.speechRate;
+          const voices = window.speechSynthesis.getVoices();
+          const jpVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+          if (jpVoice) utter.voice = jpVoice;
+          window.speechSynthesis.speak(utter);
+        } else {
+          showToast('此瀏覽器不支援語音朗讀');
+        }
+      } catch (e) {
+        showToast('語音播放受限');
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 1800);
+    }
+
+    // ==================== HEADER & PROGRESS ====================
+    function updateProgressUI() {
+      const totalKana = ALL_KANA.length;
+      const kCount = state.masteredKana.length;
+      document.getElementById('kanaProgressText').textContent = `${kCount}/${totalKana}`;
+      document.getElementById('kanaProgressBar').style.width = `${Math.round((kCount / totalKana) * 100)}%`;
+
+      const totalVocab = VOCAB_DATA.length;
+      const vCount = state.masteredVocab.length;
+      document.getElementById('vocabProgressText').textContent = `${vCount}/${totalVocab}`;
+      document.getElementById('vocabProgressBar').style.width = `${Math.round((vCount / totalVocab) * 100)}%`;
+
+      if (state.bestQuizScore !== null) {
+        document.getElementById('bestQuizText').textContent = `${state.bestQuizScore}%`;
+        document.getElementById('bestQuizBar').style.width = `${state.bestQuizScore}%`;
+      } else {
+        document.getElementById('bestQuizText').textContent = '尚未測驗';
+        document.getElementById('bestQuizBar').style.width = '0%';
+      }
+
+      document.getElementById('xpDisplay').textContent = `${state.xp} XP`;
+      document.getElementById('speedLabel').textContent = state.speechRate === 1.0 ? '正常 1.0x' : '慢速 0.7x';
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all flex items-center gap-1.5 bg-white text-[#1E3A5F] shadow-xs'
+          : 'nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5 text-stone-600 hover:text-stone-900';
+      });
+
+      document.querySelectorAll('.nav-tab-mobile').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition text-[#1E3A5F] bg-indigo-50/80'
+          : 'nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition text-stone-500';
+      });
+
+      if (tabName === 'vocab') renderVocab();
+      if (tabName === 'kana') renderKanaGrid();
+    }
+
+    // ==================== TAB 1: KANA RENDERING ====================
+    function renderKanaGrid() {
+      const btnH = document.getElementById('btnHiragana');
+      const btnK = document.getElementById('btnKatakana');
+      const btnS = document.getElementById('btnSeion');
+      const btnD = document.getElementById('btnDakuon');
+
+      const activeClass = 'bg-white text-[#1E3A5F] shadow-xs';
+      const inactiveClass = 'text-stone-600 hover:text-stone-900';
+
+      btnH.className = `px-3.5 py-1.5 rounded-lg text-sm font-semibold transition ${state.kanaScript === 'h' ? activeClass : inactiveClass}`;
+      btnK.className = `px-3.5 py-1.5 rounded-lg text-sm font-semibold transition ${state.kanaScript === 'k' ? activeClass : inactiveClass}`;
+      btnS.className = `px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${state.kanaGroup === 'seion' ? activeClass : inactiveClass}`;
+      btnD.className = `px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${state.kanaGroup === 'dakuon' ? activeClass : inactiveClass}`;
+
+      const list = state.kanaGroup === 'seion' ? SEION_DATA : DAKUON_DATA;
+      const grid = document.getElementById('kanaGrid');
+      grid.innerHTML = '';
+
+      list.forEach(item => {
+        if (!item) {
+          const empty = document.createElement('div');
+          empty.className = 'rounded-2xl bg-stone-100/40 border border-dashed border-stone-200/60 min-h-[76px] sm:min-h-[88px]';
+          grid.appendChild(empty);
+          return;
+        }
+
+        const isMastered = state.masteredKana.includes(item.h);
+        const mainChar = state.kanaScript === 'h' ? item.h : item.k;
+        const subChar = state.kanaScript === 'h' ? item.k : item.h;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `kana-cell relative rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-center min-h-[76px] sm:min-h-[88px] border text-center cursor-pointer ${
+          isMastered
+            ? 'bg-emerald-50/70 border-emerald-300 shadow-xs'
+            : 'bg-white border-stone-200/90 hover:border-[#1E3A5F]/40 hover:shadow-md'
+        }`;
+
+        btn.innerHTML = `
+          ${isMastered ? '<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500"></span>' : ''}
+          <span class="font-jp text-2xl sm:text-3xl font-bold text-[#1E3A5F] leading-none mb-1">${mainChar}</span>
+          <div class="flex items-center gap-1.5 text-xs">
+            <span class="font-semibold text-stone-600">${item.r}</span>
+            <span class="font-jp text-[11px] text-stone-400">${subChar}</span>
+          </div>
+        `;
+
+        btn.addEventListener('click', () => {
+          speakJP(item.h);
+          openKanaModal(item);
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    // ==================== KANA MODAL & WRITING PAD ====================
+    let isDrawing = false;
+    let canvasCtx = null;
+
+    function openKanaModal(item) {
+      currentModalKana = item;
+      padScript = state.kanaScript;
+
+      const isSeion = SEION_DATA.some(x => x && x.h === item.h);
+      document.getElementById('modalGroupTag').textContent = isSeion ? '清音' : '濁音・半濁音';
+      document.getElementById('modalRomaji').textContent = item.r;
+      document.getElementById('modalHira').textContent = item.h;
+      document.getElementById('modalKata').textContent = item.k;
+      document.getElementById('modalTip').textContent = item.tip;
+      document.getElementById('modalExample').textContent = item.ex;
+
+      updateModalMasterBtn();
+      updatePadGhost();
+
+      document.getElementById('kanaModal').classList.remove('hidden');
+      requestAnimationFrame(() => {
+        initWritingCanvas();
+      });
+    }
+
+    function updateModalMasterBtn() {
+      if (!currentModalKana) return;
+      const btn = document.getElementById('modalMasterToggleBtn');
+      const mastered = state.masteredKana.includes(currentModalKana.h);
+      if (mastered) {
+        btn.className = 'px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+        btn.innerHTML = '<i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> 已熟記';
+      } else {
+        btn.className = 'px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+        btn.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5"></i> 標記熟記';
+      }
+      lucide.createIcons();
+    }
+
+    function updatePadGhost() {
+      if (!currentModalKana) return;
+      document.getElementById('padGhostChar').textContent = padScript === 'h' ? currentModalKana.h : currentModalKana.k;
+      document.getElementById('padSwitchCharBtn').textContent = padScript === 'h' ? '切換片假名' : '切換平假名';
+    }
+
+    function initWritingCanvas() {
+      const canvas = document.getElementById('writingCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(200, Math.round(rect.width * dpr));
+      canvas.height = Math.max(200, Math.round(rect.height * dpr));
+      canvasCtx = canvas.getContext('2d');
+      canvasCtx.scale(dpr, dpr);
+      canvasCtx.lineCap = 'round';
+      canvasCtx.lineJoin = 'round';
+      canvasCtx.lineWidth = 8;
+      canvasCtx.strokeStyle = '#1E3A5F';
+      clearWritingCanvas();
+    }
+
+    function clearWritingCanvas() {
+      const canvas = document.getElementById('writingCanvas');
+      if (!canvasCtx) return;
+      canvasCtx.save();
+      canvasCtx.setTransform(1, 0, 0, 1, 0, 0);
+      canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+      canvasCtx.restore();
+    }
+
+    function getCanvasPoint(e) {
+      const canvas = document.getElementById('writingCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    function setupCanvasEvents() {
+      const canvas = document.getElementById('writingCanvas');
+      const start = (e) => {
+        e.preventDefault();
+        if (!canvasCtx) initWritingCanvas();
+        isDrawing = true;
+        const pt = getCanvasPoint(e);
+        canvasCtx.beginPath();
+        canvasCtx.moveTo(pt.x, pt.y);
+      };
+      const move = (e) => {
+        if (!isDrawing || !canvasCtx) return;
+        e.preventDefault();
+        const pt = getCanvasPoint(e);
+        canvasCtx.lineTo(pt.x, pt.y);
+        canvasCtx.stroke();
+      };
+      const end = () => {
+        if (!isDrawing) return;
+        isDrawing = false;
+        if (canvasCtx) canvasCtx.closePath();
+      };
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      window.addEventListener('touchend', end);
+    }
+
+    // ==================== TAB 2: VOCABULARY ====================
+    function getFilteredVocab() {
+      return VOCAB_DATA.filter(v => {
+        const catMatch = state.vocabCategory === '全部' || v.cat === state.vocabCategory;
+        const reviewMatch = !state.reviewOnly || !state.masteredVocab.includes(v.id);
+        return catMatch && reviewMatch;
+      });
+    }
+
+    function renderVocab() {
+      // Categories
+      const cats = ['全部', '日常問候', '旅遊餐廳', '數字時間', '生活常用'];
+      const bar = document.getElementById('vocabCategoryBar');
+      bar.innerHTML = '';
+      cats.forEach(c => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = state.vocabCategory === c;
+        btn.className = active
+          ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#1E3A5F] text-white transition'
+          : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-stone-200 text-stone-600 hover:bg-stone-50 transition';
+        btn.textContent = c;
+        btn.addEventListener('click', () => {
+          state.vocabCategory = c;
+          state.vocabIndex = 0;
+          state.cardFlipped = false;
+          renderVocab();
+        });
+        bar.appendChild(btn);
+      });
+
+      // Toggles
+      const fBtn = document.getElementById('toggleFuriganaBtn');
+      fBtn.textContent = state.showFurigana ? '假名標註：開' : '假名標註：關';
+      fBtn.className = state.showFurigana
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#1E3A5F]/30 bg-indigo-50 text-[#1E3A5F] transition'
+        : 'px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 bg-white text-stone-600 transition';
+
+      const rBtn = document.getElementById('toggleReviewOnlyBtn');
+      rBtn.className = state.reviewOnly
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-800 transition'
+        : 'px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 bg-white text-stone-600 transition';
+
+      const list = getFilteredVocab();
+      const stage = document.getElementById('vocabStage');
+      const empty = document.getElementById('vocabEmptyState');
+
+      if (list.length === 0) {
+        stage.classList.add('hidden');
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      stage.classList.remove('hidden');
+      empty.classList.add('hidden');
+
+      if (state.vocabIndex >= list.length) state.vocabIndex = 0;
+      if (state.vocabIndex < 0) state.vocabIndex = list.length - 1;
+
+      const card = list[state.vocabIndex];
+      const isMastered = state.masteredVocab.includes(card.id);
+
+      document.getElementById('cardCounter').textContent = `第 ${state.vocabIndex + 1} / ${list.length} 張`;
+      const badge = document.getElementById('cardStatusBadge');
+      badge.textContent = isMastered ? '已記熟' : '學習中';
+      badge.className = isMastered
+        ? 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold'
+        : 'px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 font-medium';
+
+      document.getElementById('cardCategoryTag').textContent = card.cat;
+      document.getElementById('cardKanaFront').textContent = (state.showFurigana && card.jp !== card.kana) ? card.kana : '';
+      document.getElementById('cardJpFront').textContent = card.jp;
+      document.getElementById('cardRomajiFront').textContent = state.showFurigana ? card.romaji : '';
+
+      document.getElementById('cardMeaningBack').textContent = card.zh;
+      document.getElementById('cardJpSmallBack').textContent = `${card.jp}（${card.kana}）`;
+      document.getElementById('cardExampleJp').textContent = card.exJp;
+      document.getElementById('cardExampleZh').textContent = card.exZh;
+
+      const inner = document.getElementById('flashcardInner');
+      if (state.cardFlipped) {
+        inner.classList.add('rotate-y-180');
+      } else {
+        inner.classList.remove('rotate-y-180');
+      }
+
+      // Quick list
+      const quickList = document.getElementById('vocabQuickList');
+      quickList.innerHTML = '';
+      list.forEach((item, idx) => {
+        const qBtn = document.createElement('button');
+        qBtn.type = 'button';
+        const selected = idx === state.vocabIndex;
+        const done = state.masteredVocab.includes(item.id);
+        qBtn.className = `p-2.5 rounded-xl border text-left transition ${
+          selected
+            ? 'border-[#1E3A5F] bg-indigo-50/70'
+            : done
+              ? 'border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50'
+              : 'border-stone-200 bg-white hover:bg-stone-50'
+        }`;
+        qBtn.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-jp text-sm font-bold text-[#1E3A5F] truncate">${item.jp}</span>
+            ${done ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>' : ''}
+          </div>
+          <p class="text-[11px] text-stone-500 truncate mt-0.5">${item.zh}</p>
+        `;
+        qBtn.addEventListener('click', () => {
+          state.vocabIndex = idx;
+          state.cardFlipped = false;
+          renderVocab();
+          speakJP(item.kana);
+        });
+        quickList.appendChild(qBtn);
+      });
+    }
+
+    // ==================== TAB 3: GRAMMAR ====================
+    function renderGrammar() {
+      const container = document.getElementById('grammarList');
+      container.innerHTML = '';
+      GRAMMAR_DATA.forEach((g, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl border border-stone-200/90 p-5 shadow-xs flex flex-col justify-between';
+
+        const examplesHTML = g.examples.map((ex, exIdx) => `
+          <div class="flex items-start justify-between gap-2 bg-[#FAF8F5] rounded-xl p-3 border border-stone-200/60">
+            <div class="min-w-0">
+              <p class="font-jp text-sm font-bold text-[#1E3A5F] leading-snug">${ex.jp}</p>
+              <p class="text-[11px] text-stone-400 mt-0.5">${ex.romaji}</p>
+              <p class="text-xs text-stone-600 mt-0.5">${ex.zh}</p>
+            </div>
+            <button data-speak="${ex.jp}" class="grammar-speak-btn w-8 h-8 rounded-full bg-white border border-stone-200 hover:bg-[#1E3A5F] hover:text-white text-[#1E3A5F] flex items-center justify-center shrink-0 transition" title="朗讀例句">
+              <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `).join('');
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-[#1E3A5F]">句型 ${idx + 1}</span>
+            </div>
+            <h3 class="font-jp text-xl font-bold text-[#1E3A5F] mb-1">${g.pattern}</h3>
+            <p class="text-sm font-semibold text-[#D64541] mb-2">${g.meaning}</p>
+            <p class="text-xs text-stone-600 leading-relaxed mb-3.5">${g.note}</p>
+          </div>
+          <div class="space-y-2">${examplesHTML}</div>
+        `;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('.grammar-speak-btn').forEach(btn => {
+        btn.addEventListener('click', () => speakJP(btn.dataset.speak));
+      });
+      lucide.createIcons();
+    }
+
+    // ==================== TAB 4: QUIZ ====================
+    function renderQuizSetupUI() {
+      document.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+        const active = btn.dataset.topic === state.quizTopic;
+        btn.className = active
+          ? 'quiz-opt-btn py-2.5 px-3 rounded-xl border-2 border-[#1E3A5F] bg-indigo-50/70 text-[#1E3A5F] text-sm font-bold transition'
+          : 'quiz-opt-btn py-2.5 px-3 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-600 text-sm font-medium transition';
+      });
+      document.querySelectorAll('.quiz-mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === state.quizMode;
+        btn.className = active
+          ? 'quiz-mode-btn py-2.5 px-3 rounded-xl border-2 border-[#1E3A5F] bg-indigo-50/70 text-[#1E3A5F] text-sm font-bold transition flex items-center justify-center gap-1.5'
+          : 'quiz-mode-btn py-2.5 px-3 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-600 text-sm font-medium transition flex items-center justify-center gap-1.5';
+      });
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function startQuiz() {
+      let pool = [];
+      const seionValid = SEION_DATA.filter(Boolean);
+
+      if (state.quizTopic === 'hiragana') {
+        pool = seionValid.map(x => ({ prompt: x.h, answer: x.r, speak: x.h, detail: `${x.h} = ${x.r}` }));
+      } else if (state.quizTopic === 'katakana') {
+        pool = seionValid.map(x => ({ prompt: x.k, answer: x.r, speak: x.h, detail: `${x.k} = ${x.r}` }));
+      } else if (state.quizTopic === 'kana_mix') {
+        pool = seionValid.map(x => {
+          const useH = Math.random() > 0.5;
+          return { prompt: useH ? x.h : x.k, answer: x.r, speak: x.h, detail: `${useH ? x.h : x.k} = ${x.r}` };
+        });
+      } else {
+        pool = VOCAB_DATA.map(v => ({ prompt: v.jp, sub: v.kana, answer: v.zh, speak: v.kana, detail: `${v.jp} (${v.kana}) = ${v.zh}` }));
+      }
+
+      const selected = shuffle(pool).slice(0, 10);
+      quiz.questions = selected.map(q => {
+        const distractors = shuffle(pool.filter(p => p.answer !== q.answer && p.prompt !== q.prompt)).slice(0, 3);
+        const options = state.quizMode === 'audio'
+          ? shuffle([q.prompt, ...distractors.map(d => d.prompt)])
+          : shuffle([q.answer, ...distractors.map(d => d.answer)]);
+        return {
+          ...q,
+          correctVal: state.quizMode === 'audio' ? q.prompt : q.answer,
+          options
+        };
+      });
+
+      quiz.index = 0;
+      quiz.score = 0;
+      quiz.streak = 0;
+      quiz.answered = false;
+      quiz.wrongs = [];
+
+      document.getElementById('quizSetup').classList.add('hidden');
+      document.getElementById('quizResult').classList.add('hidden');
+      document.getElementById('quizActive').classList.remove('hidden');
+
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const q = quiz.questions[quiz.index];
+      quiz.answered = false;
+
+      document.getElementById('quizProgressLabel').textContent = `第 ${quiz.index + 1} / ${quiz.questions.length} 題`;
+      document.getElementById('quizProgressBar').style.width = `${((quiz.index + 1) / quiz.questions.length) * 100}%`;
+      document.getElementById('quizStreakBadge').textContent = `連對 ${quiz.streak}`;
+      document.getElementById('quizFeedbackBar').classList.add('hidden');
+
+      const hintEl = document.getElementById('quizPromptHint');
+      const mainEl = document.getElementById('quizPromptMain');
+
+      if (state.quizMode === 'audio') {
+        hintEl.textContent = '請仔細聽語音，選出對應的日文字';
+        mainEl.innerHTML = `
+          <div class="w-16 h-16 rounded-full bg-indigo-50 text-[#1E3A5F] flex items-center justify-center mb-1">
+            <i data-lucide="volume-2" class="w-8 h-8"></i>
+          </div>
+          <span class="text-xs text-stone-400">點擊下方按鈕可重播</span>
+        `;
+        lucide.createIcons();
+        speakJP(q.speak);
+      } else {
+        hintEl.textContent = state.quizTopic === 'vocab' ? '請選出正確的中文意思' : '請選出正確的羅馬拼音';
+        mainEl.innerHTML = `
+          <div class="font-jp text-4xl sm:text-6xl font-bold text-[#1E3A5F]">${q.prompt}</div>
+          ${q.sub && q.sub !== q.prompt ? `<div class="font-jp text-sm text-stone-400 mt-1">${q.sub}</div>` : ''}
+        `;
+      }
+
+      const optWrap = document.getElementById('quizOptions');
+      optWrap.innerHTML = '';
+      q.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `py-4 px-3 rounded-2xl border-2 border-stone-200 bg-white hover:border-[#1E3A5F] hover:bg-indigo-50/40 text-stone-800 font-bold transition ${
+          state.quizMode === 'audio' ? 'font-jp text-2xl' : 'text-base sm:text-lg'
+        }`;
+        btn.textContent = opt;
+        btn.addEventListener('click', () => handleQuizAnswer(opt, btn));
+        optWrap.appendChild(btn);
+      });
+    }
+
+    function handleQuizAnswer(selectedVal, clickedBtn) {
+      if (quiz.answered) return;
+      quiz.answered = true;
+
+      const q = quiz.questions[quiz.index];
+      const isCorrect = selectedVal === q.correctVal;
+      const optButtons = document.querySelectorAll('#quizOptions button');
+
+      optButtons.forEach(btn => {
+        btn.disabled = true;
+        if (btn.textContent === q.correctVal) {
+          btn.className = btn.className.replace('border-stone-200 bg-white', 'border-emerald-500 bg-emerald-50 text-emerald-800');
+        } else if (btn === clickedBtn && !isCorrect) {
+          btn.className = btn.className.replace('border-stone-200 bg-white', 'border-rose-400 bg-rose-50 text-rose-700');
+        } else {
+          btn.classList.add('opacity-50');
+        }
+      });
+
+      const fbBar = document.getElementById('quizFeedbackBar');
+      const fbTitle = document.getElementById('quizFeedbackTitle');
+      const fbSub = document.getElementById('quizFeedbackSub');
+
+      fbBar.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-900', 'border-emerald-200', 'bg-rose-50', 'text-rose-900', 'border-rose-200');
+      if (isCorrect) {
+        quiz.score += 1;
+        quiz.streak += 1;
+        state.xp += 10;
+        saveState();
+        updateProgressUI();
+        fbBar.classList.add('bg-emerald-50', 'text-emerald-900', 'border', 'border-emerald-200');
+        fbTitle.textContent = '答對了！+10 XP';
+        fbSub.textContent = q.detail;
+      } else {
+        quiz.streak = 0;
+        quiz.wrongs.push(q);
+        fbBar.classList.add('bg-rose-50', 'text-rose-900', 'border', 'border-rose-200');
+        fbTitle.textContent = '答錯了，再記一次！';
+        fbSub.textContent = `正確答案：${q.detail}`;
+      }
+
+      document.getElementById('quizStreakBadge').textContent = `連對 ${quiz.streak}`;
+      document.getElementById('quizNextBtn').textContent = quiz.index === quiz.questions.length - 1 ? '查看成績' : '下一題';
+      if (state.quizMode === 'visual') speakJP(q.speak);
+    }
+
+    function finishQuiz() {
+      const pct = Math.round((quiz.score / quiz.questions.length) * 100);
+      if (state.bestQuizScore === null || pct > state.bestQuizScore) {
+        state.bestQuizScore = pct;
+        saveState();
+        updateProgressUI();
+      }
+
+      document.getElementById('quizActive').classList.add('hidden');
+      document.getElementById('quizResult').classList.remove('hidden');
+
+      document.getElementById('quizScoreCircle').textContent = `${pct}%`;
+      document.getElementById('quizResultTitle').textContent =
+        pct === 100 ? '滿分通關！太強了！' : pct >= 70 ? '表現很棒，繼續保持！' : '不錯的練習，再複習一下！';
+      document.getElementById('quizResultSub').textContent =
+        `答對 ${quiz.score} / ${quiz.questions.length} 題，本次獲得 +${quiz.score * 10} XP`;
+
+      const wrongBox = document.getElementById('quizWrongReview');
+      const wrongList = document.getElementById('quizWrongList');
+      if (quiz.wrongs.length > 0) {
+        wrongBox.classList.remove('hidden');
+        wrongList.innerHTML = quiz.wrongs.map(w => `
+          <div class="flex items-center justify-between bg-white rounded-xl px-3 py-2 border border-rose-100">
+            <span class="font-jp font-medium text-stone-800">${w.detail}</span>
+            <button data-speak="${w.speak}" class="wrong-speak-btn text-[#1E3A5F] hover:text-[#2C5282] p-1" title="朗讀">
+              <i data-lucide="volume-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `).join('');
+        wrongList.querySelectorAll('.wrong-speak-btn').forEach(b => {
+          b.addEventListener('click', () => speakJP(b.dataset.speak));
+        });
+        lucide.createIcons();
+      } else {
+        wrongBox.classList.add('hidden');
+      }
+    }
+
+    // ==================== EVENT BINDINGS ====================
+    function bindEvents() {
+      // Navigation tabs
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Speech speed toggle
+      document.getElementById('speedToggleBtn').addEventListener('click', () => {
+        state.speechRate = state.speechRate === 1.0 ? 0.7 : 1.0;
+        saveState();
+        updateProgressUI();
+        showToast(state.speechRate === 1.0 ? '語速已切回正常 (1.0x)' : '語速已切換為慢速 (0.7x)');
+      });
+
+      // Kana controls
+      document.getElementById('btnHiragana').addEventListener('click', () => { state.kanaScript = 'h'; renderKanaGrid(); });
+      document.getElementById('btnKatakana').addEventListener('click', () => { state.kanaScript = 'k'; renderKanaGrid(); });
+      document.getElementById('btnSeion').addEventListener('click', () => { state.kanaGroup = 'seion'; renderKanaGrid(); });
+      document.getElementById('btnDakuon').addEventListener('click', () => { state.kanaGroup = 'dakuon'; renderKanaGrid(); });
+
+      // Kana modal controls
+      document.getElementById('closeKanaModalBtn').addEventListener('click', () => {
+        document.getElementById('kanaModal').classList.add('hidden');
+      });
+      document.getElementById('kanaModal').addEventListener('click', (e) => {
+        if (e.target.id === 'kanaModal') document.getElementById('kanaModal').classList.add('hidden');
+      });
+      document.getElementById('modalSpeakBtn').addEventListener('click', () => {
+        if (currentModalKana) speakJP(currentModalKana.h);
+      });
+      document.getElementById('modalExampleSpeakBtn').addEventListener('click', () => {
+        if (currentModalKana) speakJP(currentModalKana.exJp);
+      });
+      document.getElementById('modalMasterToggleBtn').addEventListener('click', () => {
+        if (!currentModalKana) return;
+        const key = currentModalKana.h;
+        const idx = state.masteredKana.indexOf(key);
+        if (idx >= 0) {
+          state.masteredKana.splice(idx, 1);
+          showToast('已取消熟記標記');
+        } else {
+          state.masteredKana.push(key);
+          state.xp += 5;
+          showToast('已標記為熟記！+5 XP');
+        }
+        saveState();
+        updateProgressUI();
+        updateModalMasterBtn();
+        renderKanaGrid();
+      });
+      document.getElementById('padSwitchCharBtn').addEventListener('click', () => {
+        padScript = padScript === 'h' ? 'k' : 'h';
+        updatePadGhost();
+        clearWritingCanvas();
+      });
+      document.getElementById('padClearBtn').addEventListener('click', clearWritingCanvas);
+
+      // Vocab controls
+      document.getElementById('flashcardContainer').addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        state.cardFlipped = !state.cardFlipped;
+        renderVocab();
+      });
+      document.getElementById('frontAudioBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const list = getFilteredVocab();
+        if (list[state.vocabIndex]) speakJP(list[state.vocabIndex].kana);
+      });
+      document.getElementById('backAudioBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const list = getFilteredVocab();
+        if (list[state.vocabIndex]) speakJP(list[state.vocabIndex].exJp);
+      });
+      document.getElementById('prevCardBtn').addEventListener('click', () => {
+        const list = getFilteredVocab();
+        if (!list.length) return;
+        state.vocabIndex = (state.vocabIndex - 1 + list.length) % list.length;
+        state.cardFlipped = false;
+        renderVocab();
+      });
+      document.getElementById('nextCardBtn').addEventListener('click', () => {
+        const list = getFilteredVocab();
+        if (!list.length) return;
+        state.vocabIndex = (state.vocabIndex + 1) % list.length;
+        state.cardFlipped = false;
+        renderVocab();
+      });
+      document.getElementById('markMasteredBtn').addEventListener('click', () => {
+        const list = getFilteredVocab();
+        const card = list[state.vocabIndex];
+        if (!card) return;
+        if (!state.masteredVocab.includes(card.id)) {
+          state.masteredVocab.push(card.id);
+          state.xp += 10;
+          saveState();
+          updateProgressUI();
+          showToast('已標記為記熟！+10 XP');
+        }
+        state.cardFlipped = false;
+        if (!state.reviewOnly && list.length > 1) {
+          state.vocabIndex = (state.vocabIndex + 1) % list.length;
+        }
+        renderVocab();
+      });
+      document.getElementById('markReviewBtn').addEventListener('click', () => {
+        const list = getFilteredVocab();
+        const card = list[state.vocabIndex];
+        if (!card) return;
+        const idx = state.masteredVocab.indexOf(card.id);
+        if (idx >= 0) {
+          state.masteredVocab.splice(idx, 1);
+          saveState();
+          updateProgressUI();
+        }
+        showToast('已加入待複習');
+        state.cardFlipped = false;
+        if (list.length > 1) state.vocabIndex = (state.vocabIndex + 1) % list.length;
+        renderVocab();
+      });
+      document.getElementById('toggleFuriganaBtn').addEventListener('click', () => {
+        state.showFurigana = !state.showFurigana;
+        renderVocab();
+      });
+      document.getElementById('toggleReviewOnlyBtn').addEventListener('click', () => {
+        state.reviewOnly = !state.reviewOnly;
+        state.vocabIndex = 0;
+        state.cardFlipped = false;
+        renderVocab();
+      });
+      document.getElementById('resetReviewFilterBtn').addEventListener('click', () => {
+        state.reviewOnly = false;
+        state.vocabIndex = 0;
+        renderVocab();
+      });
+
+      // Quiz controls
+      document.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.quizTopic = btn.dataset.topic;
+          renderQuizSetupUI();
+        });
+      });
+      document.querySelectorAll('.quiz-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.quizMode = btn.dataset.mode;
+          renderQuizSetupUI();
+        });
+      });
+      document.getElementById('startQuizBtn').addEventListener('click', startQuiz);
+      document.getElementById('quitQuizBtn').addEventListener('click', () => {
+        document.getElementById('quizActive').classList.add('hidden');
+        document.getElementById('quizSetup').classList.remove('hidden');
+      });
+      document.getElementById('quizReplayAudioBtn').addEventListener('click', () => {
+        const q = quiz.questions[quiz.index];
+        if (q) speakJP(q.speak);
+      });
+      document.getElementById('quizNextBtn').addEventListener('click', () => {
+        if (quiz.index < quiz.questions.length - 1) {
+          quiz.index += 1;
+          renderQuizQuestion();
+        } else {
+          finishQuiz();
+        }
+      });
+      document.getElementById('quizBackSetupBtn').addEventListener('click', () => {
+        document.getElementById('quizResult').classList.add('hidden');
+        document.getElementById('quizSetup').classList.remove('hidden');
+      });
+      document.getElementById('quizRetryBtn').addEventListener('click', startQuiz);
+
+      setupCanvasEvents();
+    }
+
+    // ==================== INIT ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      bindEvents();
+      updateProgressUI();
+      renderKanaGrid();
+      renderVocab();
+      renderGrammar();
+      renderQuizSetupUI();
+      switchTab('kana');
+      lucide.createIcons();
+    });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
